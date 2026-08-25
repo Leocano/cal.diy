@@ -1,9 +1,14 @@
 import { getPaymentAppData } from "@calcom/app-store/_utils/payments/getPaymentAppData";
 import { useIsPlatformBookerEmbed } from "@calcom/atoms/hooks/useIsPlatformBookerEmbed";
+import dayjs from "@calcom/dayjs";
 import { useBookerStoreContext } from "@calcom/features/bookings/Booker/BookerStoreProvider";
 import { useBookerTime } from "@calcom/features/bookings/Booker/hooks/useBookerTime";
 import type { UseBookingFormReturnType } from "@calcom/features/bookings/Booker/hooks/useBookingForm";
 import { formatEventFromTime } from "@calcom/features/bookings/Booker/utils/dates";
+import {
+  DEFAULT_BUSINESS_HOURS,
+  isOutsideBusinessHours,
+} from "@calcom/features/bookings/Booker/utils/isOutsideBusinessHours";
 import type { BookerEvent } from "@calcom/features/bookings/types";
 import ServerTrans from "@calcom/lib/components/ServerTrans";
 import { APP_NAME, WEBSITE_PRIVACY_POLICY_URL, WEBSITE_TERMS_URL } from "@calcom/lib/constants";
@@ -109,6 +114,8 @@ export const BookEventForm = ({
 
   const watchedCfToken = bookingForm.watch("cfToken");
 
+  const isSlotOutsideBusinessHours = isOutsideBusinessHours({ slotInIso: timeslot, timeZone: timezone });
+
   return (
     <div className="flex flex-col h-full">
       <Form
@@ -123,6 +130,26 @@ export const BookEventForm = ({
         form={bookingForm}
         handleSubmit={onSubmit}
         noValidate>
+        {isSlotOutsideBusinessHours && (
+          <div data-testid="outside-business-hours-warning">
+            <Alert
+              className="mb-4"
+              severity="warning"
+              title={t("outside_business_hours_title")}
+              message={t("outside_business_hours_description", {
+                time: formatEventFromTime({
+                  date: timeslot,
+                  timeFormat,
+                  timeZone: timezone,
+                  language: i18n.language,
+                }).time,
+                startTime: dayjs().hour(DEFAULT_BUSINESS_HOURS.startHour).minute(0).format(timeFormat),
+                endTime: dayjs().hour(DEFAULT_BUSINESS_HOURS.endHour).minute(0).format(timeFormat),
+                timeZone: timezone,
+              })}
+            />
+          </div>
+        )}
         <BookingFields
           isDynamicGroupBooking={!!(username && username.indexOf("+") > -1)}
           fields={eventType.bookingFields}
